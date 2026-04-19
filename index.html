@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LifeDrop | Live Blood Bank Inventory & Emergency Donor Locator</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .emergency-pulse { animation: pulse-red 2s infinite; }
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+    <nav class="bg-white border-b border-slate-200 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center h-16">
+            <div class="flex items-center gap-2">
+                <i class="ph-fill ph-drop text-red-600 text-3xl"></i>
+                <span class="font-bold text-xl tracking-tight text-slate-900">LifeDrop</span>
+            </div>
+            <button id="emergencyBtn" class="bg-red-600 hover:bg-red-700 text-white px-5 py-2 rounded-full font-semibold text-sm transition-all emergency-pulse flex items-center gap-2 shadow-lg shadow-red-200">
+                <i class="ph-bold ph-warning-circle text-lg"></i>
+                <span id="btnText">Emergency Request</span>
+            </button>
+        </div>
+    </nav>
+
+    <main>
+        <div class="bg-red-50 border-b border-red-100 py-10">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <h1 class="text-3xl md:text-4xl font-bold text-slate-900 mb-4">Find Nearest Verified Blood Banks</h1>
+                <p class="text-slate-600 mb-8 max-w-2xl">Access real-time data from the Ministry of Health and Family Welfare (MoHFW) directory.</p>
+                
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-col md:flex-row gap-4">
+                    <div class="flex-1 relative">
+                        <i class="ph ph-map-pin text-slate-400 absolute left-4 top-1/2 transform -translate-y-1/2 text-xl"></i>
+                        <input type="text" id="citySearch" placeholder="Search live by City, District, or Bank Name..." 
+                            class="w-full pl-12 pr-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500 bg-slate-50 focus:bg-white transition-all">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+            <div class="flex justify-between items-end mb-6">
+                <h2 class="text-xl font-bold text-slate-800">Live API Results (<span id="resultCount">0</span>)</h2>
+            </div>
+            
+            <div id="loadingIndicator" class="text-center py-10">
+                <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-red-600 mb-4"></div>
+                <p class="text-slate-500">Fetching live e-RaktKosh data from OGD...</p>
+            </div>
+
+            <div id="directory" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 hidden">
+                </div>
+        </div>
+    </main>
+
+    <script>
+        // ==========================================
+        // 1. SUPABASE INITIALIZATION
+        // ==========================================
+        const SUPABASE_URL = 'https://xdslbtdvuxsthhqegifq.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inhkc2xidGR2dXhzdGhocWVnaWZxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY2MTIxOTEsImV4cCI6MjA5MjE4ODE5MX0.Dz2_pum2VDU71g2JBTAikDueHUdTrwCX7yK7_fnPlXg';
+        
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        const emergencyBtn = document.getElementById('emergencyBtn');
+        const btnText = document.getElementById('btnText');
+
+        // Supabase Insert Logic
+        emergencyBtn.addEventListener('click', async () => {
+            const city = document.getElementById('citySearch').value.trim() || 'Unknown Location';
+            const phone = prompt(`You are requesting an emergency blood broadcast in ${city}. Please enter a callback number:`);
+            
+            if (!phone) return;
+
+            btnText.innerText = "Broadcasting...";
+            emergencyBtn.disabled = true;
+            emergencyBtn.classList.replace('bg-red-600', 'bg-slate-400');
+
+            try {
+                // IMPORTANT: Make sure you have created the 'emergency_requests' table in your Supabase SQL editor!
+                const { data, error } = await supabase
+                    .from('emergency_requests')
+                    .insert([{ city: city, contact_phone: phone, status: 'active' }]);
+
+                if (error) throw error;
+                alert("Emergency Request Broadcasted Successfully!");
+                
+            } catch (error) {
+                console.error("Supabase Error:", error);
+                alert("Failed to broadcast request. Ensure your Supabase table is created.");
+            } finally {
+                btnText.innerText = "Emergency Request";
+                emergencyBtn.disabled = false;
+                emergencyBtn.classList.replace('bg-slate-400', 'bg-red-600');
+            }
+        });
+
+        // ==========================================
+        // 2. LIVE OGD API INTEGRATION & SEARCH
+        // ==========================================
+        const OGD_API_KEY = "579b464db66ec23bdd0000014bdc9cd9e6ae4ea24fcbdd17bf6e00e2";
+        // CRITICAL STEP: You must find the specific dataset Resource ID for the Blood Bank Directory on data.gov.in
+        const RESOURCE_ID = "YOUR_BLOOD_BANK_RESOURCE_ID_HERE"; 
+        
+        let liveData = [];
+        const directoryContainer = document.getElementById('directory');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+        const resultCount = document.getElementById('resultCount');
+        const citySearch = document.getElementById('citySearch');
+
+        async function fetchRealTimeData() {
+            if (RESOURCE_ID === "YOUR_BLOOD_BANK_RESOURCE_ID_HERE") {
+                loadingIndicator.innerHTML = `<p class="text-red-500 font-bold">Error: You must replace 'YOUR_BLOOD_BANK_RESOURCE_ID_HERE' with the actual dataset ID from data.gov.in to fetch live data.</p>`;
+                return;
+            }
+
+            const url = `https://api.data.gov.in/resource/${RESOURCE_ID}?api-key=${OGD_API_KEY}&format=json&limit=100`;
+
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+
+                if (data.records) {
+                    liveData = data.records;
+                    loadingIndicator.classList.add('hidden');
+                    directoryContainer.classList.remove('hidden');
+                    renderBanks(liveData); // Initial render
+                }
+            } catch (error) {
+                console.error("OGD API Fetch Failed:", error);
+                loadingIndicator.innerHTML = `<p class="text-red-500">Failed to connect to OGD API. Check your internet or API key.</p>`;
+            }
+        }
+
+        function renderBanks(banksToRender) {
+            directoryContainer.innerHTML = '';
+            resultCount.textContent = banksToRender.length;
+
+            banksToRender.forEach(bank => {
+                // NOTE: The object keys (e.g., bank.blood_bank_name) will depend entirely on the specific OGD dataset schema. 
+                // You may need to adjust these variables after you see the actual JSON response in your console.
+                const name = bank.blood_bank_name || bank.h_name || bank.name || 'Unknown Facility';
+                const district = bank.district || bank.city || 'Unknown';
+                const state = bank.state || 'India';
+                const contact = bank.contact_no || bank.phone || 'N/A';
+
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-2xl p-6 shadow-sm border border-slate-200';
+                card.innerHTML = `
+                    <div class="flex items-center gap-2 mb-2">
+                        <i class="ph-fill ph-buildings text-red-500 text-xl"></i>
+                        <h3 class="font-bold text-lg text-slate-900 truncate">${name}</h3>
+                    </div>
+                    <p class="text-sm text-slate-500 mb-4"><i class="ph-fill ph-map-pin"></i> ${district}, ${state}</p>
+                    <div class="pt-4 border-t border-slate-100 flex justify-between">
+                        <p class="font-bold text-slate-800"><i class="ph-fill ph-phone text-emerald-500"></i> ${contact}</p>
+                        <span class="text-[10px] bg-green-100 text-green-700 px-2 py-1 rounded">Live Data</span>
+                    </div>
+                `;
+                directoryContainer.appendChild(card);
+            });
+        }
+
+        // Live Search Filtering
+        citySearch.addEventListener('input', (e) => {
+            const searchTerm = e.target.value.toLowerCase();
+            const filteredData = liveData.filter(bank => {
+                const searchString = `${bank.blood_bank_name || ''} ${bank.district || ''} ${bank.city || ''}`.toLowerCase();
+                return searchString.includes(searchTerm);
+            });
+            renderBanks(filteredData);
+        });
+
+        // Trigger fetch on page load
+        fetchRealTimeData();
+    </script>
+</body>
+</html>
